@@ -4238,6 +4238,14 @@ impl App {
             self.poll_remote_soon();
         }
         self.local = state;
+        if track_changed && let Some(track) = &self.local.track {
+            log::info!(
+                "local track changed: uri={} title={} target={:?}",
+                track.uri,
+                track.title,
+                self.target()
+            );
+        }
         // Spotify mixes ads into a free account's playback. Skip them the
         // moment one starts instead of hearing it: the one AdBlockee's
         // behaviour, built in.
@@ -12639,7 +12647,12 @@ impl App {
     /// the engine is already playing stay visible in Now playing — only the
     /// upcoming rows are cleaned, so a playing ad is never hidden mid-skip.
     fn drop_ad_rows(&self, fetched: &mut Queue) {
+        let before = fetched.queue.len();
         fetched.queue.retain(|item| !item.is_ad());
+        let dropped = before - fetched.queue.len();
+        if dropped > 0 {
+            log::info!("dropped {dropped} ad row(s) from the queue");
+        }
     }
 
     /// Drops the rows after the first `queued` from where they come back
