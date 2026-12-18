@@ -4238,6 +4238,19 @@ impl App {
             self.poll_remote_soon();
         }
         self.local = state;
+        // Spotify mixes ads into a free account's playback. Skip them the
+        // moment one starts instead of hearing it: the one AdBlockee's
+        // behaviour, built in.
+        if track_changed
+            && self
+                .local
+                .track
+                .as_ref()
+                .is_some_and(|track| track.uri.starts_with("spotify:ad:"))
+            && matches!(self.target(), Target::Local)
+        {
+            self.backend.player(PlayerCommand::Next);
+        }
         if self.local.playback == Playback::Playing
             && !self.local.loading
             && self.local.error.is_none()
@@ -8941,6 +8954,7 @@ impl App {
                 }
                 if let Ok(fetched) = &mut result {
                     self.drop_queue_padding(fetched);
+                    self.drop_ad_rows(fetched);
                 }
                 // Partial reads and read failures must preserve optimistic
                 // additions while Spotify is still accepting their writes.
@@ -12617,6 +12631,15 @@ impl App {
         };
         let queued = Self::end_of_queued_rows(&fetched.queue, self.queued_by_hand());
         Self::drop_wraparound(&mut fetched.queue, queued, current.uri());
+    }
+
+    /// Drops ad rows from the fetched queue. Spotify mixes ads into free
+    /// accounts' queues and "Next up"; this is Spotifast's AdBlockee, the
+    /// same single-plugin behaviour the official Windows client gets. Ads
+    /// the engine is already playing stay visible in Now playing — only the
+    /// upcoming rows are cleaned, so a playing ad is never hidden mid-skip.
+    fn drop_ad_rows(&self, fetched: &mut Queue) {
+        fetched.queue.retain(|item| !item.is_ad());
     }
 
     /// Drops the rows after the first `queued` from where they come back

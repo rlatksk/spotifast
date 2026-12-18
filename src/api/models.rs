@@ -315,6 +315,10 @@ pub struct Track {
     #[serde(default)]
     #[serde(deserialize_with = "null_default")]
     pub uri: String,
+    /// Spotify's item type, such as "track" or "ad". Free accounts get ad
+    /// tracks mixed into queues and playlists; see `is_ad`.
+    #[serde(default, rename = "type", deserialize_with = "null_default")]
+    pub kind: String,
     #[serde(default)]
     pub duration_ms: u32,
     #[serde(default)]
@@ -604,6 +608,16 @@ impl PlayableItem {
         match self {
             Self::Track(track) => &track.uri,
             Self::Episode(episode) => &episode.uri,
+        }
+    }
+
+    /// An ad track, as Spotify labels it for Free accounts. AdBlockee's
+    /// equivalent here: ads are skipped instead of heard, and their rows
+    /// are filtered out of the queue.
+    pub fn is_ad(&self) -> bool {
+        match self {
+            Self::Track(track) => track.kind == "ad" || track.uri.starts_with("spotify:ad:"),
+            Self::Episode(_) => false,
         }
     }
 

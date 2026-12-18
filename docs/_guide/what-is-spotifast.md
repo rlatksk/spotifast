@@ -17,8 +17,10 @@ Linux, macOS, and Windows. It opens in well under a second and typically uses
 
 Your Spotify playlists stay on your account.
 
-**Playback needs Spotify Premium.** Free accounts can browse and search, but
-cannot play music through Spotifast on this computer or another device.
+**Playback works without Premium.** Free accounts browse and search, and
+play too — this fork keeps the librespot session alive on free accounts
+instead of exiting, and Spotify's ads are skipped and filtered from the
+queue.
 
 ![Spotifast Home with the playlist library, recommendations, queue, and player visible](/screenshot.png)
 

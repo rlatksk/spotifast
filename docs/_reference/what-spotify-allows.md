@@ -215,7 +215,9 @@ librespot provides:
   asking LRCLIB
   ([issue #1001](https://github.com/crmne/spotifast/issues/1001)).
 
-Spotify Premium is required. librespot cannot play audio with a free account.
+Spotify Premium is no longer required for playback. Free accounts stream
+through the patched librespot fork; Spotify's ads for free accounts are
+skipped when they start and filtered out of the queue.
 
 Spotifast uses a small librespot fork: librespot's development branch with a
 few patches that are also proposed upstream, such as normalisation data for the

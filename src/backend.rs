@@ -1801,8 +1801,8 @@ struct AlbumTypeLookup {
 }
 
 impl AlbumTypeLookup {
-    fn enqueue(&mut self, signed_in: bool, premium: Option<bool>, uris: Vec<String>) {
-        if !signed_in || premium == Some(false) {
+    fn enqueue(&mut self, signed_in: bool, _premium: Option<bool>, uris: Vec<String>) {
+        if !signed_in {
             return;
         }
         for uri in uris {
@@ -3717,11 +3717,7 @@ impl Worker {
     /// Bring the engine up from a credential stored by a previous playback
     /// authorization, if there is one. Silent when there is nothing to resume.
     fn resume_engine(&mut self) {
-        if !self.signed_in
-            || self.engine.is_some()
-            || self.engine_busy
-            || self.premium == Some(false)
-        {
+        if !self.signed_in || self.engine.is_some() || self.engine_busy {
             return;
         }
         let credentials = self
@@ -4016,12 +4012,6 @@ impl Worker {
             }
             return;
         }
-        if self.premium == Some(false) {
-            self.emit(Event::Playback(LocalPlayback::Failed(
-                PREMIUM_NEEDED.into(),
-            )));
-            return;
-        }
         let saved = self
             .playback_grant
             .as_ref()
@@ -4128,13 +4118,6 @@ impl Worker {
             return;
         }
         if self.engine_busy {
-            return;
-        }
-        if self.premium == Some(false) {
-            self.pending_playback_grant = None;
-            self.emit(Event::Playback(LocalPlayback::Failed(
-                PREMIUM_NEEDED.into(),
-            )));
             return;
         }
         self.pending_playback_grant = Some(credentials.clone());
@@ -4354,28 +4337,11 @@ impl Worker {
         }
     }
 
-    /// Starts the engine only for Premium accounts. librespot 0.8 calls
-    /// `exit(1)` for Free accounts, which cannot be caught. If the plan is
-    /// unknown, preserve the previous behavior and start the engine.
+    /// Starts the engine for every account. librespot used to `exit(1)`
+    /// for Free accounts, which took the app down with it; the fork keeps
+    /// running instead, so the engine now starts whatever the plan is.
     fn on_account_checked(&mut self, premium: Option<bool>) {
         self.premium = premium;
-        if premium == Some(false) {
-            self.album_type_lookup.clear_engine_work();
-            self.playlist_header_lookup.clear_engine_work();
-            self.carry_volume();
-            if let Some(engine) = self.engine.take() {
-                engine.shutdown();
-            }
-            self.stop_kept_player();
-            self.pending_playback_grant = None;
-            let credential_stored = self.playback_grant.is_some();
-            if credential_stored {
-                self.emit(Event::Playback(LocalPlayback::Failed(
-                    PREMIUM_NEEDED.into(),
-                )));
-            }
-            return;
-        }
         self.resume_engine();
         // A sign-in restored over a running engine picks up the headers the
         // lapse held back.

@@ -28,8 +28,10 @@ framework behind a family of native desktop apps. It plays music through
 The interface includes complete
 [translations for all supported languages](docs/_reference/translating.md#languages-and-coverage).
 
-**Playback needs Spotify Premium.** Free accounts can browse and search, but
-cannot play music through Spotifast.
+**Playback works without Premium.** Free accounts browse and search, and
+play too — this fork keeps the librespot session alive on free accounts
+instead of exiting, and Spotify's ads are skipped and filtered from the
+queue.
 
 ![Spotifast Home with the playlist library, recommendations, queue, and player visible](docs/screenshot.png)
 
