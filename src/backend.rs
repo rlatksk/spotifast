@@ -7205,7 +7205,7 @@ mod album_type_lookup_tests {
     }
 
     #[test]
-    fn non_premium_status_clears_and_invalidates_all_engine_work() {
+    fn engine_work_clears_and_free_accounts_keep_album_type_work() {
         let mut lookup = AlbumTypeLookup::default();
         lookup.enqueue(true, None, vec!["active".into(), "pending".into()]);
         let active = lookup.next().expect("request before account check");
@@ -7221,8 +7221,8 @@ mod album_type_lookup_tests {
         assert!(!lookup.finish(&active));
 
         lookup.enqueue(true, Some(false), vec!["after-check".into()]);
-        assert!(lookup.pending.is_empty());
-        assert!(lookup.seen.is_empty());
+        assert_eq!(lookup.pending.len(), 1, "free accounts keep album type work");
+        assert!(lookup.seen.contains("after-check"));
     }
 
     #[test]
@@ -7403,6 +7403,7 @@ mod playlist_cache_tests {
         let row = |uri: &str| PlaylistItem {
             item: Some(PlayableItem::Track(Track {
                 uri: uri.into(),
+                kind: "track".into(),
                 ..Track::default()
             })),
             ..PlaylistItem::default()
@@ -7697,6 +7698,7 @@ mod playlist_cache_tests {
         let path = root.join("playlist.json");
         let song = PlayableItem::Track(Track {
             uri: "spotify:track:duplicate".into(),
+            kind: "track".into(),
             name: "Song with \"quotes\", newlines\nand 日本語".into(),
             is_playable: Some(false),
             ..Track::default()

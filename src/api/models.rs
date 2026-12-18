@@ -317,7 +317,12 @@ pub struct Track {
     pub uri: String,
     /// Spotify's item type, such as "track" or "ad". Free accounts get ad
     /// tracks mixed into queues and playlists; see `is_ad`.
-    #[serde(default, rename = "type", deserialize_with = "null_default")]
+    #[serde(
+        default,
+        rename = "type",
+        deserialize_with = "null_default",
+        skip_serializing
+    )]
     pub kind: String,
     #[serde(default)]
     pub duration_ms: u32,
@@ -595,12 +600,49 @@ impl Playlist {
     }
 }
 
+/// Whether a track URI names a Spotify ad track.
+pub fn is_ad_uri(uri: &str) -> bool {
+    uri.starts_with("spotify:ad:")
+}
+
 /// A track or an episode, as returned wherever Spotify mixes both.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, PartialEq)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum PlayableItem {
     Track(Track),
     Episode(Episode),
+}
+
+impl<'de> Deserialize<'de> for PlayableItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        struct Raw {
+            #[serde(rename = "type", default)]
+            tag: String,
+            #[serde(flatten)]
+            fields: serde_json::Map<String, serde_json::Value>,
+        }
+        let raw = Raw::deserialize(deserializer)?;
+        let fields = serde_json::Value::Object(raw.fields);
+        // Spotify labels items with "type": "track", "episode", "ad" and so
+        // on; an ad comes as an ordinary track object, so keep the tag as
+        // the track's kind when the fields don't name one.
+        if raw.tag == "episode" {
+            serde_json::from_value(fields)
+                .map(PlayableItem::Episode)
+                .map_err(serde::de::Error::custom)
+        } else {
+            let mut track: Track =
+                serde_json::from_value(fields).map_err(serde::de::Error::custom)?;
+            if track.kind.is_empty() {
+                track.kind = raw.tag;
+            }
+            Ok(PlayableItem::Track(track))
+        }
+    }
 }
 
 impl PlayableItem {
@@ -616,7 +658,7 @@ impl PlayableItem {
     /// are filtered out of the queue.
     pub fn is_ad(&self) -> bool {
         match self {
-            Self::Track(track) => track.kind == "ad" || track.uri.starts_with("spotify:ad:"),
+            Self::Track(track) => is_ad_uri(&track.uri) || track.kind == "ad",
             Self::Episode(_) => false,
         }
     }
@@ -973,6 +1015,24 @@ pub struct ApiErrorDetail {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ad_items_parse_with_their_type_and_are_recognised() {
+        let ad: PlayableItem =
+            serde_json::from_str(r#"{"type":"ad","uri":"spotify:ad:1"}"#).unwrap();
+        assert!(ad.is_ad());
+        assert_eq!(ad.uri(), "spotify:ad:1");
+        let track: PlayableItem =
+            serde_json::from_str(r#"{"type":"track","uri":"spotify:track:1"}"#).unwrap();
+        assert!(!track.is_ad());
+        assert_eq!(track.uri(), "spotify:track:1");
+        let by_uri: PlayableItem =
+            serde_json::from_str(r#"{"type":"track","uri":"spotify:ad:2"}"#).unwrap();
+        assert!(by_uri.is_ad());
+        let episode: PlayableItem =
+            serde_json::from_str(r#"{"type":"episode","uri":"spotify:episode:1"}"#).unwrap();
+        assert!(!episode.is_ad());
+    }
 
     #[test]
     fn an_albums_year_reads_a_date_the_way_format_date_does() {

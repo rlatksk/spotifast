@@ -4254,7 +4254,7 @@ impl App {
                 .local
                 .track
                 .as_ref()
-                .is_some_and(|track| track.uri.starts_with("spotify:ad:"))
+                .is_some_and(|track| crate::api::models::is_ad_uri(&track.uri))
             && matches!(self.target(), Target::Local)
         {
             self.backend.player(PlayerCommand::Next);

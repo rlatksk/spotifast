@@ -4605,6 +4605,7 @@ mod tests {
                     id: Some(format!("t_{i}")),
                     name: titles[i].to_string(),
                     uri: format!("spotify:track:t_{i}"),
+                    kind: "track".to_string(),
                     duration_ms: (i as u32 + 1) * 60_000,
                     track_number: Some(i as u32 + 1),
                     disc_number: Some(1),
